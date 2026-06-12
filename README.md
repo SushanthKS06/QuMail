@@ -21,9 +21,9 @@ A production-grade Windows desktop email client with quantum-secure encryption, 
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                    Electron Desktop Shell                        │
+│                    Electron Desktop Shell                       │
 │  ┌───────────────────────────────────────────────────────────┐  │
-│  │              React Frontend (TypeScript)                   │  │
+│  │              React Frontend (TypeScript)                  │  │
 │  │   • Email List/View/Compose                               │  │
 │  │   • Security Level Selector                               │  │
 │  │   • Dark Theme UI                                         │  │
@@ -32,8 +32,8 @@ A production-grade Windows desktop email client with quantum-secure encryption, 
                               │ REST API
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│               Python FastAPI Backend (localhost:8000)            │
-│                                                                  │
+│               Python FastAPI Backend (localhost:8000)           │
+│                                                                 │
 │  • Crypto Engine (OTP, AES-GCM, PQC)                            │
 │  • Email Service (SMTP/IMAP/OAuth2)                             │
 │  • Key Store (memory + encrypted disk)                          │
@@ -43,8 +43,8 @@ A production-grade Windows desktop email client with quantum-secure encryption, 
                               │ REST API
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│           Simulated QKD Key Manager (localhost:8100)             │
-│                                                                  │
+│           Simulated QKD Key Manager (localhost:8100)            │
+│                                                                 │
 │  • ETSI GS QKD 014 API                                          │
 │  • Key Pool Management                                          │
 │  • One-Time Usage Enforcement                                   │
