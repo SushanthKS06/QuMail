@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, Trash2, Reply, Forward, Download } from 'lucide-react'
+import { ArrowLeft, Trash2, Reply, Forward, Download, HardDrive, ShieldAlert } from 'lucide-react'
 import DOMPurify from 'isomorphic-dompurify'
 import { getEmail, deleteEmail, downloadAttachment } from '../../api/emails'
+import { saveEmailAttachmentToDrive } from '../../api/drive'
+import { useToast } from '../Toast/Toast'
 import SecurityBadge from '../Security/SecurityBadge'
 import type { Email } from '../../types/email'
 import './EmailView.css'
@@ -10,6 +12,7 @@ import './EmailView.css'
 export default function EmailView() {
     const { messageId } = useParams<{ messageId: string }>()
     const navigate = useNavigate()
+    const { addToast } = useToast()
     const [email, setEmail] = useState<Email | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -58,6 +61,16 @@ export default function EmailView() {
         }
     }
 
+    async function handleSaveToDrive(attachmentId: string, filename: string) {
+        if (!messageId) return
+        try {
+            await saveEmailAttachmentToDrive(messageId, attachmentId, 3)
+            addToast(`Saved "${filename}" encrypted (L3 PQC) to QuDrive!`, 'success')
+        } catch (err) {
+            addToast(err instanceof Error ? err.message : 'Failed to save to QuDrive', 'error')
+        }
+    }
+
     if (isLoading) {
         return (
             <div className="email-view-loading">
@@ -97,6 +110,16 @@ export default function EmailView() {
                         <Trash2 size={18} />
                         <span>Delete</span>
                     </button>
+                    {email.forensic_analysis_id && (
+                        <button
+                            className="toolbar-button"
+                            onClick={() => navigate(`/forensics?id=${encodeURIComponent(email.forensic_analysis_id!)}`)}
+                            title="Open Deep Origin Trace & Forensic Report"
+                        >
+                            <ShieldAlert size={18} />
+                            <span>Forensic Trace</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -139,6 +162,18 @@ export default function EmailView() {
                                 <span className="meta-value key-id">{email.key_id}</span>
                             </div>
                         )}
+                        {(email.origin_ip || email.auth_summary) && (
+                            <div className="email-meta-row">
+                                <span className="meta-label">Forensics:</span>
+                                <span className="meta-value">
+                                    {email.ai_classification ? `${email.ai_classification.toUpperCase()} ` : ''}
+                                    {email.origin_ip ? `• Origin ${email.origin_ip} (${email.origin_country || 'Unknown'}) ` : ''}
+                                    {email.auth_summary
+                                        ? `• SPF:${(email.auth_summary.spf || '?').toUpperCase()} DKIM:${(email.auth_summary.dkim || '?').toUpperCase()} DMARC:${(email.auth_summary.dmarc || '?').toUpperCase()}`
+                                        : ''}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -164,6 +199,13 @@ export default function EmailView() {
                                         title={`Download ${att.filename}`}
                                     >
                                         <Download size={14} />
+                                    </button>
+                                    <button
+                                        className="attachment-download"
+                                        onClick={() => handleSaveToDrive(att.id, att.filename)}
+                                        title={`Save ${att.filename} to QuDrive Vault (L3 PQC)`}
+                                    >
+                                        <HardDrive size={14} />
                                     </button>
                                 </div>
                             ))}

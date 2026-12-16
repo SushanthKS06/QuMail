@@ -100,6 +100,146 @@ async def init_database() -> None:
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS drive_folders (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            parent_id TEXT,
+            owner_email TEXT NOT NULL,
+            is_trashed BOOLEAN DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS drive_files (
+            id TEXT PRIMARY KEY,
+            folder_id TEXT,
+            owner_email TEXT NOT NULL,
+            encrypted_name_b64 TEXT NOT NULL,
+            name_nonce_b64 TEXT NOT NULL,
+            name_tag_b64 TEXT NOT NULL,
+            original_size INTEGER NOT NULL,
+            mime_type TEXT DEFAULT 'application/octet-stream',
+            security_level INTEGER NOT NULL DEFAULT 3,
+            key_id TEXT,
+            qkd_source TEXT DEFAULT 'qkd_km',
+            chunk_count INTEGER NOT NULL DEFAULT 1,
+            chunk_size INTEGER NOT NULL DEFAULT 262144,
+            plaintext_hash TEXT NOT NULL,
+            wrapped_key_b64 TEXT NOT NULL,
+            wrapped_key_nonce_b64 TEXT NOT NULL,
+            wrapped_key_tag_b64 TEXT NOT NULL,
+            salt_b64 TEXT NOT NULL,
+            kem_ciphertext_b64 TEXT,
+            pqc_public_key_b64 TEXT,
+            signature_b64 TEXT,
+            metadata_json TEXT DEFAULT '{}',
+            storage_backend TEXT DEFAULT 'local',
+            remote_refs_json TEXT DEFAULT '{}',
+            is_trashed BOOLEAN DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Safe column migration for existing databases
+    for col_sql in (
+        "ALTER TABLE drive_files ADD COLUMN storage_backend TEXT DEFAULT 'local'",
+        "ALTER TABLE drive_files ADD COLUMN remote_refs_json TEXT DEFAULT '{}'",
+    ):
+        try:
+            await db.execute(col_sql)
+        except Exception:
+            pass
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS drive_shares (
+            id TEXT PRIMARY KEY,
+            file_id TEXT NOT NULL,
+            share_token TEXT UNIQUE NOT NULL,
+            owner_email TEXT NOT NULL,
+            recipient_email TEXT,
+            wrapped_key_b64 TEXT NOT NULL,
+            wrapped_key_nonce_b64 TEXT NOT NULL,
+            wrapped_key_tag_b64 TEXT NOT NULL,
+            access_code_hash TEXT,
+            expires_at TIMESTAMP,
+            max_downloads INTEGER,
+            download_count INTEGER DEFAULT 0,
+            revoked BOOLEAN DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS forensic_analyses (
+            id TEXT PRIMARY KEY,
+            message_id TEXT,
+            subject TEXT,
+            sender TEXT,
+            sender_domain TEXT,
+            reply_to TEXT,
+            origin_ip TEXT,
+            origin_country TEXT,
+            origin_city TEXT,
+            classification TEXT NOT NULL,
+            risk_score REAL NOT NULL,
+            confidence REAL NOT NULL,
+            attribution_type TEXT,
+            campaign_id TEXT,
+            evidence_sha256 TEXT NOT NULL,
+            analysis_json TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS forensic_iocs (
+            id TEXT PRIMARY KEY,
+            ioc_type TEXT NOT NULL,
+            ioc_value TEXT NOT NULL,
+            severity TEXT DEFAULT 'medium',
+            first_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            occurrence_count INTEGER DEFAULT 1,
+            source_analysis_id TEXT,
+            UNIQUE(ioc_type, ioc_value)
+        )
+    """)
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS forensic_cases (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            severity TEXT DEFAULT 'high',
+            status TEXT DEFAULT 'open',
+            campaign_id TEXT,
+            summary TEXT DEFAULT '',
+            notes TEXT DEFAULT '',
+            analysis_ids_json TEXT DEFAULT '[]',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS chain_of_custody (
+            id TEXT PRIMARY KEY,
+            seq INTEGER NOT NULL,
+            prev_hash TEXT NOT NULL,
+            entry_hash TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            target_id TEXT NOT NULL,
+            details_json TEXT DEFAULT '{}',
+            signature_b64 TEXT,
+            public_key_b64 TEXT,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     
     await db.commit()
     logger.info("Database schema initialized")
@@ -116,6 +256,9 @@ async def store_oauth_tokens(
     
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
     
+    if provider != "local":
+        await db.execute("DELETE FROM accounts WHERE provider = 'local'")
+
     await db.execute("""
         INSERT INTO accounts (email, provider, access_token, refresh_token, expires_at)
         VALUES (?, ?, ?, ?, ?)

@@ -1,0 +1,302 @@
+.forensics-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    padding: 1.5rem;
+    height: 100%;
+    overflow-y: auto;
+    color: var(--color-text-primary);
+}
+
+.forensics-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.forensics-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.forensics-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, #ef4444 0%, #f59e0b 55%, #6366f1 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+}
+
+.forensics-title-group h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.forensics-tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.forensics-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-tertiary);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.forensics-tab.active {
+    background: var(--color-accent-gradient);
+    border-color: transparent;
+    color: #fff;
+}
+
+.forensics-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.8rem;
+}
+
+.kpi-card {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    padding: 0.85rem 1rem;
+}
+
+.kpi-label {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+}
+
+.kpi-val {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-top: 0.25rem;
+}
+
+.forensics-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 1rem;
+    align-items: start;
+}
+
+@media (max-width: 1024px) {
+    .forensics-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.forensics-panel {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.forensics-panel h3 {
+    margin: 0;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.forensics-input,
+.forensics-textarea {
+    width: 100%;
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0.55rem 0.75rem;
+    color: var(--color-text-primary);
+    font-size: 0.84rem;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+.forensics-textarea {
+    font-family: var(--font-mono);
+    resize: vertical;
+}
+
+.risk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: var(--radius-full);
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.risk-badge.legitimate {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.risk-badge.suspicious {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.risk-badge.phishing,
+.risk-badge.fraud_bec,
+.risk-badge.impersonated {
+    background: var(--color-error-bg);
+    color: var(--color-error);
+}
+
+.auth-matrix {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.auth-chip {
+    padding: 0.3rem 0.65rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-tertiary);
+}
+
+.auth-chip.pass {
+    border-color: var(--color-success);
+    color: var(--color-success);
+}
+
+.auth-chip.fail {
+    border-color: var(--color-error);
+    color: var(--color-error);
+}
+
+.geo-map-container,
+.attr-graph-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.geo-map-svg,
+.attr-graph-svg {
+    width: 100%;
+    height: auto;
+    background: #0b1020;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.geo-selected-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0.55rem 0.8rem;
+    font-size: 0.82rem;
+}
+
+.geo-badges {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.mini-tag {
+    padding: 0.15rem 0.45rem;
+    border-radius: var(--radius-xs);
+    font-size: 0.72rem;
+    background: rgba(148, 163, 184, 0.16);
+    color: var(--color-text-primary);
+}
+
+.mini-tag.danger {
+    background: var(--color-error-bg);
+    color: var(--color-error);
+}
+
+.mini-tag.warn {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.mini-tag.info {
+    background: var(--color-info-bg);
+    color: var(--color-info);
+}
+
+.attr-legend {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.legend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-tertiary);
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.legend-pill.active {
+    border-color: var(--color-accent-primary);
+    color: var(--color-text-primary);
+}
+
+.legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.hop-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.hop-item {
+    border-left: 2px solid var(--color-accent-primary);
+    padding: 0.4rem 0.75rem;
+    background: var(--color-bg-tertiary);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    font-size: 0.82rem;
+}
+
+.preset-row {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+

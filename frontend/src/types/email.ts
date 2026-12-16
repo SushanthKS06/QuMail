@@ -15,6 +15,15 @@ export interface Email {
     attachments?: Attachment[]
     ai_security_score?: number
     ai_security_reasons?: string[]
+    ai_classification?: string
+    forensic_analysis_id?: string
+    origin_ip?: string
+    origin_country?: string
+    auth_summary?: {
+        spf?: string
+        dkim?: string
+        dmarc?: string
+    }
 }
 
 export interface Attachment {

@@ -1,9 +1,9 @@
-import { Shield, Mail } from 'lucide-react'
+import { Shield, Mail, HardDrive } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import './LoginScreen.css'
 
 export default function LoginScreen() {
-    const { login } = useAuth()
+    const { login, loginDemo, error } = useAuth()
 
     return (
         <div className="login-screen">
@@ -40,6 +40,22 @@ export default function LoginScreen() {
                     </div>
                 </div>
 
+                {error && (
+                    <div
+                        style={{
+                            background: 'rgba(239, 68, 68, 0.14)',
+                            border: '1px solid rgba(239, 68, 68, 0.45)',
+                            color: '#fca5a5',
+                            borderRadius: '8px',
+                            padding: '0.65rem 0.9rem',
+                            fontSize: '0.84rem',
+                            marginBottom: '1rem',
+                        }}
+                    >
+                        {error}
+                    </div>
+                )}
+
                 <div className="login-actions">
                     <button className="login-button gmail" onClick={() => login('gmail')}>
                         <Mail size={20} />
@@ -48,6 +64,18 @@ export default function LoginScreen() {
                     <button className="login-button yahoo" onClick={() => login('yahoo')}>
                         <Mail size={20} />
                         <span>Continue with Yahoo Mail</span>
+                    </button>
+                    <button
+                        className="login-button"
+                        onClick={() => loginDemo()}
+                        style={{
+                            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                            color: '#fff',
+                            border: 'none',
+                        }}
+                    >
+                        <HardDrive size={20} />
+                        <span>Enter Local Quantum Sandbox (QuDrive &amp; Threat Intel)</span>
                     </button>
                 </div>
 

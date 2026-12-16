@@ -6,6 +6,8 @@ import EmailList from './components/Email/EmailList'
 import EmailView from './components/Email/EmailView'
 import ComposeEmail from './components/Email/ComposeEmail'
 import ChatLayout from './components/Chat/ChatLayout'
+import QuDrivePage from './components/Drive/QuDrivePage'
+import ForensicsDashboard from './components/Forensics/ForensicsDashboard'
 import LoginScreen from './components/Auth/LoginScreen'
 import { useAuth } from './hooks/useAuth'
 
@@ -59,6 +61,8 @@ function App() {
                             <Route path="/email/:messageId" element={<EmailView />} />
                             <Route path="/compose" element={<ComposeEmail />} />
                             <Route path="/chat" element={<ChatLayout />} />
+                            <Route path="/drive" element={<QuDrivePage />} />
+                            <Route path="/forensics" element={<ForensicsDashboard />} />
                             <Route path="*" element={<Navigate to="/inbox" replace />} />
                         </Route>
                     )}

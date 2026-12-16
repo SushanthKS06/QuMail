@@ -1,4 +1,4 @@
-const API_BASE = 'http://127.0.0.1:8000/api/v1'
+export const API_BASE = 'http://127.0.0.1:8000/api/v1'
 
 let authToken: string | null = null
 
@@ -92,6 +92,18 @@ export const api = {
         return request<T>(endpoint, {
             ...config,
             method: 'PUT',
+            body: isForm ? (data as FormData) : (data ? JSON.stringify(data) : undefined),
+            headers: {
+                ...config?.headers,
+            }
+        })
+    },
+
+    patch: <T>(endpoint: string, data?: unknown, config?: RequestInit) => {
+        const isForm = isFormData(data)
+        return request<T>(endpoint, {
+            ...config,
+            method: 'PATCH',
             body: isForm ? (data as FormData) : (data ? JSON.stringify(data) : undefined),
             headers: {
                 ...config?.headers,

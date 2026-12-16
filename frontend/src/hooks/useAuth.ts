@@ -75,6 +75,7 @@ export function useAuth() {
 
     const login = useCallback(async (provider: 'gmail' | 'yahoo' = 'gmail') => {
         localStorage.removeItem('qumail_logged_out')
+        setState(prev => ({ ...prev, error: null }))
         try {
             const endpoint = provider === 'yahoo'
                 ? '/api/v1/auth/oauth/yahoo/init'
@@ -89,10 +90,35 @@ export function useAuth() {
                 const data = await response.json()
                 window.location.href = data.auth_url
             } else {
-                console.error('OAuth init failed:', await response.text())
+                const errData = await response.json().catch(() => ({}))
+                const message = errData.detail || `OAuth init failed (${response.status})`
+                console.error('OAuth init failed:', message)
+                setState(prev => ({ ...prev, error: message }))
             }
         } catch (error) {
+            const message = error instanceof Error ? error.message : 'Login failed'
             console.error('Login failed:', error)
+            setState(prev => ({ ...prev, error: message }))
+        }
+    }, [])
+
+    const loginDemo = useCallback(async () => {
+        localStorage.removeItem('qumail_logged_out')
+        setState(prev => ({ ...prev, error: null }))
+        try {
+            const response = await fetch('/api/v1/auth/demo-login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ app_secret: API_SECRET }),
+            })
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}))
+                throw new Error(errData.detail || `Sandbox login failed (${response.status})`)
+            }
+            window.location.assign('/drive')
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Sandbox login failed'
+            setState(prev => ({ ...prev, error: message }))
         }
     }, [])
 
@@ -110,6 +136,7 @@ export function useAuth() {
         ...state,
         checkAuth,
         login,
+        loginDemo,
         logout,
     }
 }

@@ -36,6 +36,7 @@ class EmailSummary(BaseModel):
     is_read: bool
     ai_security_score: Optional[float] = 0.0
     ai_security_reasons: List[str] = []
+    ai_classification: Optional[str] = "legitimate"
 
 
 class EmailDetail(BaseModel):
@@ -53,6 +54,11 @@ class EmailDetail(BaseModel):
     decryption_status: str = "success"
     ai_security_score: Optional[float] = 0.0
     ai_security_reasons: List[str] = []
+    ai_classification: Optional[str] = "legitimate"
+    forensic_analysis_id: Optional[str] = None
+    origin_ip: Optional[str] = None
+    origin_country: Optional[str] = None
+    auth_summary: Optional[dict] = None
 
 
 class SendEmailRequest(BaseModel):
@@ -91,9 +97,30 @@ class DraftResponse(BaseModel):
     saved_at: datetime
 
 
+async def _persist_unscanned_inbox_batch(items: list, actor: str) -> None:
+    try:
+        from forensics.attribution import get_analysis_by_id, run_forensic_analysis
+        for item in items:
+            dedup_id = item.get("rfc_message_id") or item["message_id"]
+            if await get_analysis_by_id(dedup_id):
+                continue
+            await run_forensic_analysis(
+                subject=item.get("subject", ""),
+                body=item.get("body", "") or item.get("preview", ""),
+                sender=item.get("from", ""),
+                raw_headers=item.get("raw_headers", ""),
+                message_id=dedup_id,
+                actor=actor,
+                persist=True,
+            )
+    except Exception as exc:
+        logger.debug("Background inbox forensic persist error: %s", exc)
+
+
 @router.get("", response_model=EmailListResponse)
 async def list_emails(
     token: TokenDep,
+    background_tasks: BackgroundTasks,
     folder: str = Query(default="INBOX"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=50),
@@ -107,33 +134,55 @@ async def list_emails(
             offset=offset,
             limit=limit,
         )
-        
+
+        # Load trusted allowlist & cached forensic scores in one fast query
+        from extensions.ai_sentinel import ai_sentinel
+        from forensics.attribution import get_forensics_policy
+        from forensics.header_analyzer import analyze_headers
+        from storage.database import get_db
+
+        policy = await get_forensics_policy()
+        db = await get_db()
+        cur = await db.execute("SELECT message_id, classification, risk_score FROM forensic_analyses")
+        cached_forensics = {r["message_id"]: r for r in await cur.fetchall() if r["message_id"]}
+        unscanned_for_bg = []
+
         email_summaries = []
         for email in emails:
             if decrypt and email.get("encrypted"):
                 try:
                     decrypted = await decrypt_email(email)
-                    # Sanitize HTML content after decryption
                     if decrypted.get("html_body"):
                         decrypted["html_body"] = sanitize_html(decrypted["html_body"])
                     email.update(decrypted)
-                    
-                    # AI Sentinel Analysis
-                    try:
-                        from extensions.ai_sentinel import ai_sentinel
-                        analysis = ai_sentinel.analyze_email(
-                            subject=email.get("subject", ""),
-                            body=email.get("body", "") or email.get("preview", ""),
-                            sender=email.get("from", "")
-                        )
-                        email["ai_security_score"] = analysis["score"]
-                        email["ai_security_reasons"] = analysis["reasons"]
-                    except Exception as ai_err:
-                        logger.warning(f"AI Sentinel failed for {email['message_id']}: {ai_err}")
-
                 except Exception as e:
                     logger.warning("Failed to decrypt email %s: %s", email["message_id"], e)
                     email["preview"] = "[Encrypted - Unable to decrypt]"
+
+            dedup_id = email.get("rfc_message_id") or email["message_id"]
+            cached = cached_forensics.get(dedup_id)
+            if cached:
+                email["ai_security_score"] = cached["risk_score"]
+                email["ai_classification"] = cached["classification"]
+            else:
+                try:
+                    hdr = analyze_headers(email["raw_headers"]) if email.get("raw_headers") else {"header_risk_score": 0.0, "authentication": {}}
+                    analysis = ai_sentinel.analyze_forensic(
+                        subject=email.get("subject", ""),
+                        body=email.get("body", "") or email.get("preview", ""),
+                        sender=email.get("from", ""),
+                        header_risk_score=hdr.get("header_risk_score", 0.0),
+                        auth_info=hdr.get("authentication"),
+                        trusted_senders=policy.get("trusted_senders", []),
+                        trusted_domains=policy.get("trusted_domains", []),
+                    )
+                    email["ai_security_score"] = analysis["score"]
+                    email["ai_security_reasons"] = analysis["reasons"]
+                    email["ai_classification"] = analysis["classification"]
+                    if folder.upper() == "INBOX":
+                        unscanned_for_bg.append(email)
+                except Exception as ai_err:
+                    logger.warning(f"AI Sentinel failed for {email['message_id']}: {ai_err}")
             
             email_summaries.append(EmailSummary(
                 message_id=email["message_id"],
@@ -147,8 +196,12 @@ async def list_emails(
                 is_read=email.get("is_read", False),
                 ai_security_score=email.get("ai_security_score", 0.0),
                 ai_security_reasons=email.get("ai_security_reasons", []),
+                ai_classification=email.get("ai_classification", "legitimate"),
             ))
         
+        if unscanned_for_bg:
+            background_tasks.add_task(_persist_unscanned_inbox_batch, unscanned_for_bg, token)
+
         return EmailListResponse(
             emails=email_summaries,
             total=total,
@@ -190,18 +243,37 @@ async def get_email(token: TokenDep, message_id: str, folder: str = Query(defaul
             # Sanitize unencrypted HTML too
             email["html_body"] = sanitize_html(email["html_body"])
         
-        # AI Sentinel Analysis (Detail View)
+        # AI Sentinel & Forensic Pipeline (Detail View)
+        forensic_id = None
+        origin_ip = None
+        origin_country = None
+        auth_summary = None
         try:
-            from extensions.ai_sentinel import ai_sentinel
-            analysis = ai_sentinel.analyze_email(
-                subject=email.get("subject", ""),
-                body=email.get("body", "") or email.get("preview", ""),
-                sender=email.get("from", "")
-            )
-            email["ai_security_score"] = analysis["score"]
-            email["ai_security_reasons"] = analysis["reasons"]
+            from forensics.attribution import get_analysis_by_id, run_forensic_analysis
+            dedup_id = email.get("rfc_message_id") or message_id
+            forensic_res = await get_analysis_by_id(dedup_id)
+            if not forensic_res:
+                forensic_res = await run_forensic_analysis(
+                    subject=email.get("subject", ""),
+                    body=email.get("body", "") or email.get("preview", ""),
+                    sender=email.get("from", ""),
+                    raw_headers=email.get("raw_headers", ""),
+                    html_body=email.get("html_body"),
+                    attachments=email.get("attachments", []),
+                    message_id=dedup_id,
+                    actor=token,
+                    persist=True,
+                )
+            email["ai_security_score"] = forensic_res["detection"]["score"]
+            email["ai_security_reasons"] = forensic_res["detection"]["reasons"]
+            email["ai_classification"] = forensic_res["detection"]["classification"]
+            forensic_id = forensic_res["id"]
+            if forensic_res.get("origin_geo"):
+                origin_ip = forensic_res["origin_geo"].get("ip")
+                origin_country = forensic_res["origin_geo"].get("country")
+            auth_summary = forensic_res["header_analysis"]["authentication"]
         except Exception as ai_err:
-            logger.warning(f"AI Sentinel failed for {message_id}: {ai_err}")
+            logger.warning(f"Forensic pipeline failed for {message_id}: {ai_err}")
         
         return EmailDetail(
             message_id=email["message_id"],
@@ -226,6 +298,11 @@ async def get_email(token: TokenDep, message_id: str, folder: str = Query(defaul
             decryption_status=decryption_status,
             ai_security_score=email.get("ai_security_score", 0.0),
             ai_security_reasons=email.get("ai_security_reasons", []),
+            ai_classification=email.get("ai_classification", "legitimate"),
+            forensic_analysis_id=forensic_id,
+            origin_ip=origin_ip,
+            origin_country=origin_country,
+            auth_summary=auth_summary,
         )
         
     except HTTPException:
@@ -250,6 +327,7 @@ async def send_email_endpoint(
     body: str = Form(...),
     security_level: int = Form(2),
     attachments: List[UploadFile] = File(None),
+    drive_file_ids: List[str] = Form([]),
 ):
     try:
         # FastAPI might receive list of strings as specific format depending on frontend
@@ -292,6 +370,20 @@ async def send_email_endpoint(
                     "filename": file.filename,
                     "content": content,
                     "content_type": file.content_type
+                })
+
+        # Process QuDrive tandem attachments
+        if drive_file_ids:
+            from drive.vault import qudrive_vault
+            flat_drive_ids = []
+            for entry in drive_file_ids:
+                flat_drive_ids.extend([fid.strip() for fid in entry.split(",") if fid.strip()])
+            for fid in flat_drive_ids:
+                drive_file = await qudrive_vault.download_file(file_id=fid, owner_email=token)
+                processed_attachments.append({
+                    "filename": drive_file["filename"],
+                    "content": drive_file["content"],
+                    "content_type": drive_file["mime_type"],
                 })
         
         if actual_level == 4:

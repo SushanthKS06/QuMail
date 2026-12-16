@@ -1,4 +1,5 @@
 import logging
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -87,7 +88,7 @@ async def init_gmail_oauth() -> OAuthInitResponse:
         "client_id": settings.gmail_client_id,
         "redirect_uri": settings.gmail_redirect_uri,
         "response_type": "code",
-        "scope": "https://mail.google.com/ openid email profile",
+        "scope": "https://mail.google.com/ https://www.googleapis.com/auth/drive.file openid email profile",
         "access_type": "offline",
         "prompt": "consent",
         "state": state,
@@ -295,6 +296,33 @@ async def yahoo_oauth_callback(
     except Exception as e:
         logger.exception("Yahoo OAuth callback error: %s", e)
         return RedirectResponse(url=f"{frontend_url}?auth_error={str(e)}")
+
+
+@router.post("/demo-login")
+async def demo_login(request: TokenRequest):
+    """Register a local sandbox account in dev mode when OAuth credentials are not configured."""
+    if os.environ.get("QUMAIL_DEV_MODE", "0") != "1":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo sandbox login is only available when QUMAIL_DEV_MODE=1",
+        )
+    if not secrets.compare_digest(request.app_secret, settings.api_token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid app secret",
+        )
+
+    from storage.database import store_oauth_tokens
+    await store_oauth_tokens(
+        email="analyst@qumail.local",
+        access_token="local-sandbox-token",
+        refresh_token=None,
+        expires_in=86400 * 30,
+        provider="local",
+    )
+    logger.info("Local sandbox session initialized for analyst@qumail.local")
+    return {"success": True, "email": "analyst@qumail.local", "provider": "local"}
+
 
 
 

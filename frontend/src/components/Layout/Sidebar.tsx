@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { Inbox, Send, FileEdit, PenSquare, Shield, MessageSquare } from 'lucide-react'
+import { Inbox, Send, FileEdit, PenSquare, Shield, MessageSquare, HardDrive, ShieldAlert } from 'lucide-react'
 import { useSecurityStatus } from '../../hooks/useSecurityStatus'
 import './Sidebar.css'
 
@@ -41,6 +41,14 @@ export default function Sidebar() {
                 <NavLink to="/chat" className="nav-item">
                     <MessageSquare size={18} />
                     <span>Chat</span>
+                </NavLink>
+                <NavLink to="/drive" className="nav-item">
+                    <HardDrive size={18} />
+                    <span>QuDrive</span>
+                </NavLink>
+                <NavLink to="/forensics" className="nav-item">
+                    <ShieldAlert size={18} />
+                    <span>Threat Intel</span>
                 </NavLink>
             </nav>
 

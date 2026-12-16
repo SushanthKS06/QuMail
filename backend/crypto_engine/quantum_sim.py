@@ -278,7 +278,11 @@ class ChaCha20CSPRNG:
             return output
     
     def _generate_chacha20(self, size: int) -> bytes:
-        nonce = bytes(self._nonce)
+        # Derive a unique 16-byte ChaCha20 nonce/counter per call so keystream never repeats
+        nonce = hashlib.blake2b(
+            bytes(self._nonce) + struct.pack("<Q", self._counter),
+            digest_size=16,
+        ).digest()
         cipher = Cipher(
             algorithms.ChaCha20(bytes(self._key), nonce),
             mode=None,

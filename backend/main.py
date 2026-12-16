@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -6,7 +7,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api import auth, emails, security, accounts, settings, diagnostics
+from api import auth, emails, security, accounts, settings, diagnostics, drive, forensics
 from api.dependencies import verify_startup_requirements
 from config import settings as config_settings
 from storage.database import init_database
@@ -19,6 +20,26 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+async def _periodic_inbox_scanner():
+    """Periodically scan top/upcoming IMAP inbox emails for threats in near real-time."""
+    await asyncio.sleep(5)
+    while True:
+        try:
+            from forensics.attribution import scan_inbox_emails
+            res = await scan_inbox_emails(limit=100, actor="auto-inbox-watcher")
+            if res.get("scanned", 0) > 0:
+                logger.info(
+                    "Auto-scanned %d inbox email(s) (%d alert(s))",
+                    res["scanned"],
+                    res["alerts"],
+                )
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logger.debug("Periodic inbox scan skipped: %s", exc)
+        await asyncio.sleep(45)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting QuMail Backend v%s", config_settings.app_version)
@@ -29,9 +50,16 @@ async def lifespan(app: FastAPI):
     
     await verify_startup_requirements()
     logger.info("Startup requirements verified")
+
+    scanner_task = asyncio.create_task(_periodic_inbox_scanner())
     
     yield
-    
+
+    scanner_task.cancel()
+    try:
+        await scanner_task
+    except asyncio.CancelledError:
+        pass
     logger.info("Shutting down QuMail Backend")
 
 
@@ -60,6 +88,8 @@ app.include_router(settings.router, prefix="/api/v1/settings", tags=["Settings"]
 app.include_router(diagnostics.router, prefix="/api/v1/diagnostics", tags=["Diagnostics"])
 from api import chat
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Chat"])
+app.include_router(drive.router, prefix="/api/v1/drive", tags=["QuDrive"])
+app.include_router(forensics.router, prefix="/api/v1/forensics", tags=["Forensics"])
 
 
 @app.get("/health")
