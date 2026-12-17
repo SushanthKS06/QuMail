@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useEmails } from '../../hooks/useEmails'
 import SecurityBadge from '../Security/SecurityBadge'
-import { Mail, Paperclip } from 'lucide-react'
+import { Mail, Paperclip, ShieldAlert } from 'lucide-react'
 import './EmailList.css'
 
 interface Props {
@@ -69,6 +69,23 @@ export default function EmailList({ folder }: Props) {
                         </div>
 
                         <div className="email-item-right">
+                            {email.ai_security_score !== undefined && email.ai_security_score >= 45 && (
+                                <span
+                                    title={email.ai_security_reasons?.join('\n') || 'High-risk email detected'}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 4,
+                                        color: '#ef4444',
+                                        fontSize: '0.72rem',
+                                        fontWeight: 700,
+                                        marginRight: 6,
+                                    }}
+                                >
+                                    <ShieldAlert size={14} />
+                                    {email.ai_classification?.toUpperCase() || 'ALERT'}
+                                </span>
+                            )}
                             {email.has_attachments && (
                                 <Paperclip size={14} className="attachment-icon" />
                             )}

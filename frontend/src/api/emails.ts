@@ -1,10 +1,11 @@
-import { api } from './client'
+import { api, getAuthToken } from './client'
 import type { Email } from '../types/email'
 import type { SendEmailRequest, SendEmailResponse } from '../types/api'
 
 // Extended interface to handle the file objects in the component
 export interface SendEmailForm extends Omit<SendEmailRequest, 'attachments'> {
     attachments: File[]
+    drive_file_ids?: string[]
 }
 
 export interface EmailListResponse {
@@ -48,6 +49,13 @@ export async function sendEmail(request: SendEmailForm): Promise<SendEmailRespon
         })
     }
 
+    // Append QuDrive tandem file IDs
+    if (request.drive_file_ids && request.drive_file_ids.length > 0) {
+        request.drive_file_ids.forEach(id => {
+            formData.append('drive_file_ids', id)
+        })
+    }
+
     return api.post<SendEmailResponse>('/emails/send', formData)
 }
 
@@ -64,7 +72,7 @@ export async function downloadAttachment(
     attachmentId: string,
     filename: string
 ): Promise<void> {
-    const token = (await import('./client')).getAuthToken()
+    const token = getAuthToken()
     const response = await fetch(`/api/v1/emails/${messageId}/attachment/${attachmentId}`, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {},
     })
